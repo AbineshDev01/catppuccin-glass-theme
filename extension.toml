@@ -1,0 +1,7 @@
+id = "catppuccin-glass-theme"
+name = "Catppuccin Glass"
+version = "0.1.0"
+schema_version = 1
+authors = ["Abinesh <101916855+AbineshDev01@users.noreply.github.com>"]
+description = "Soothing pastel Catppuccin themes with optional frosted-glass (blurred) variants"
+repository = "https://github.com/AbineshDev01/catppuccin-glass-theme"
