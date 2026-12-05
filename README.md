@@ -1,6 +1,8 @@
 # Catppuccin Glass for Zed
 
-Soothing pastel [Catppuccin](https://github.com/catppuccin/catppuccin) themes for [Zed](https://zed.dev), each with optional **frosted-glass** variants. It's a port of the glassmorphism idea from [Catppuccin-dsh-theme](https://github.com/zhijun-dai/Catppuccin-dsh-theme).
+Soothing pastel [Catppuccin](https://github.com/catppuccin/catppuccin) themes for [Zed](https://zed.dev), each with optional **frosted-glass** variants. 
+
+> **Inspired by [zhijun-dai/Catppuccin-dsh-theme](https://github.com/zhijun-dai/Catppuccin-dsh-theme)**, the Catppuccin plugin for DeepSeek Harness. The glassmorphism presets (Clear, Standard, Frosted) and the Mica and Compat modes come from that plugin. This is an independent Zed port, not affiliated with it.
 
 ## Themes
 
@@ -260,3 +262,8 @@ Before publishing to the Zed extension store, test every glass theme in Zed on a
 ## License
 
 MIT. Catppuccin colors come from [catppuccin/palette](https://github.com/catppuccin/palette), also MIT.
+
+## Thanks to
+
+- [zhijun-dai/Catppuccin-dsh-theme](https://github.com/zhijun-dai/Catppuccin-dsh-theme): the DeepSeek Harness plugin this project is inspired by.
+- [Catppuccin](https://github.com/catppuccin): the palette, and the official [Zed port](https://github.com/catppuccin/zed) whose key mapping this follows.
