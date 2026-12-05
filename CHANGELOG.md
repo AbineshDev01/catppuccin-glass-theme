@@ -11,6 +11,9 @@
   0.1.0 names such as `(Standard)`, so update your `settings.json`.
 - Add CI, CONTRIBUTING and this changelog.
 - Document the opt-in Windows 11 Mica backdrop override.
+- Add a "Switching and tuning" guide: theme picker, `settings.json`, light and
+  dark pairs, and `theme_overrides` recipes for frost and brightness, with an
+  alpha cheat sheet. Tests keep the README examples in sync with the themes.
 
 ## 0.1.0
 
