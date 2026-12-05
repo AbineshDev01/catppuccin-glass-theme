@@ -8,6 +8,7 @@ jobs:
   themes:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [20, 24]
     steps:
