@@ -1,14 +1,19 @@
 // Generates themes/catppuccin-glass-<flavor>.json from palette/palette.json.
 // Run from the repo root: node scripts/gen-themes.mjs
 //
-// Each flavor file is a Zed theme family with four themes:
-//   Solid     opaque, a faithful Catppuccin port
-//   Clear     glass, light tint (DSH "Clear" preset)
-//   Standard  glass, medium tint (DSH "Standard" preset)
-//   Frosted   glass, heavy tint (DSH "Frosted" preset)
+// Each flavor file is a Zed theme family with seven themes:
+//   Solid                opaque, a faithful Catppuccin port
+//   Clear/Standard/Frosted x Mica/Compat   glass (DSH presets x DSH modes)
 //
 // Glass themes set `background.appearance: "blurred"` and give every surface
 // colour an alpha channel. Text, icons and syntax colours always stay opaque.
+//
+// Zed themes are colour-only, so the DSH layout difference between modes is
+// expressed through material:
+//   Mica    panes read as raised frosted cards: visible rim borders, a more
+//           see-through ground between them, brighter hover states.
+//   Compat  one uniform frosted sheet: stock-subtle borders, ground matches
+//           the panels, nothing raised.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -28,6 +33,29 @@ export const GLASS_PRESETS = {
   clear: { label: 'Clear', frost: 8, editor: 0.4, panel: 0.32, chrome: 0.28, window: 0.22, elevated: 0.78, border: 0.45 },
   standard: { label: 'Standard', frost: 20, editor: 0.6, panel: 0.5, chrome: 0.44, window: 0.36, elevated: 0.85, border: 0.6 },
   frosted: { label: 'Frosted', frost: 45, editor: 0.8, panel: 0.7, chrome: 0.62, window: 0.52, elevated: 0.9, border: 0.75 },
+}
+
+/**
+ * Mode deltas, added to the preset opacity per layer. Mica lifts the cards
+ * and drops the ground so the cards separate from it; Compat changes nothing.
+ * `rim` / `rimSoft` are the Mica border opacities (text colour, as in DSH's
+ * --dsh-glass-rim and --dsh-glass-rim-soft).
+ */
+export const GLASS_MODES = {
+  mica: {
+    label: 'Mica',
+    delta: { editor: 0.08, panel: 0.08, chrome: 0.1, window: -0.12, elevated: 0.04 },
+    rim: { dark: 0.24, light: 0.18 },
+    rimSoft: { dark: 0.16, light: 0.12 },
+    hover: 0.18,
+  },
+  compat: {
+    label: 'Compat',
+    delta: { editor: 0, panel: 0, chrome: 0, window: 0, elevated: 0 },
+    rim: null,
+    rimSoft: null,
+    hover: 0.1,
+  },
 }
 
 /** Light flavors need more tint, otherwise dark text sits on a pale smear. */
@@ -208,10 +236,10 @@ function buildSyntax(c) {
 
 /**
  * Build one Zed theme style. `glass` is null for the solid theme, otherwise a
- * GLASS_PRESETS entry. Surface colours go through `surface()`, which is the
- * single place where translucency is decided.
+ * GLASS_PRESETS entry combined with a GLASS_MODES entry. Surface colours go
+ * through `surface()`, which is the single place where translucency is decided.
  */
-function buildStyle(flavorKey, glass) {
+function buildStyle(flavorKey, glass, mode = null) {
   const flavor = palette[flavorKey]
   const dark = flavor.dark
   const c = Object.fromEntries(Object.entries(flavor.colors).map(([k, v]) => [k, v.hex]))
@@ -220,9 +248,13 @@ function buildStyle(flavorKey, glass) {
   )
   const accent = c.mauve
   const boost = dark ? 0 : LIGHT_BOOST
-  const layerAlpha = (layer) => (glass ? clamp(glass[layer] + boost, 0, 0.98) : 1)
+  const layerAlpha = (layer) => (glass ? clamp(glass[layer] + (mode?.delta[layer] ?? 0) + boost, 0.04, 0.98) : 1)
   const surface = (hex, layer) => withAlpha(hex, layerAlpha(layer))
+  const tone = dark ? 'dark' : 'light'
+  const rim = mode?.rim ? withAlpha(c.text, mode.rim[tone]) : null
+  const rimSoft = mode?.rimSoft ? withAlpha(c.text, mode.rimSoft[tone]) : null
   const line = (hex, scale = 1) => (glass ? withAlpha(hex, clamp(glass.border * scale, 0, 1)) : hex)
+  const hoverTint = glass ? mode.hover : null
   const over = (hex, opacity) => withAlpha(hex, opacity)
   const rainbow = [c.red, c.peach, c.yellow, c.green, c.sapphire, c.lavender, c.mauve]
   const crustText = c.crust
@@ -248,8 +280,8 @@ function buildStyle(flavorKey, glass) {
     'vim.replace.background': c.maroon,
 
     'background.appearance': glass ? 'blurred' : 'opaque',
-    border: line(c.surface0),
-    'border.variant': line(mix(c.base, accent, 0.08), 0.8),
+    border: rim ?? line(c.surface0),
+    'border.variant': rimSoft ?? line(mix(c.base, accent, 0.08), 0.8),
     'border.focused': c.lavender,
     'border.selected': accent,
     'border.transparent': '#00000000',
@@ -258,13 +290,13 @@ function buildStyle(flavorKey, glass) {
     'surface.background': surface(c.mantle, 'panel'),
     background: surface(dark ? shiftLightness(c.mantle, 0.07) : shiftLightness(c.mantle, -0.05), 'window'),
     'element.background': surface(c.crust, 'panel'),
-    'element.hover': glass ? over(c.surface0, 0.7) : c.surface0,
+    'element.hover': glass ? over(mix(c.surface0, accent, hoverTint * 2), 0.7) : c.surface0,
     'element.active': over(c.surface2, 0.3),
     'element.selected': over(c.surface0, 0.3),
     'element.disabled': c.overlay0,
     'drop_target.background': over(c.surface0, 0.4),
     'ghost_element.background': '#00000000',
-    'ghost_element.hover': over(c.surface1, 0.3),
+    'ghost_element.hover': glass ? over(accent, hoverTint) : over(c.surface1, 0.3),
     'ghost_element.active': over(c.surface2, 0.6),
     'ghost_element.selected': over(shiftLightness(c.surface2, dark ? 0.1 : -0.1), 0.4),
     'ghost_element.disabled': c.overlay0,
@@ -294,7 +326,7 @@ function buildStyle(flavorKey, glass) {
     'panel.indent_guide_hover': accent,
     'panel.overlay_background': surface(c.mantle, 'elevated'),
     'pane.focused_border': c.text,
-    'pane_group.border': line(c.surface0),
+    'pane_group.border': rim ?? line(c.surface0),
     'scrollbar.thumb.background': over(c.surface2, 0.5),
     'scrollbar.thumb.hover_background': c.overlay0,
     'scrollbar.thumb.active_background': null,
@@ -409,11 +441,13 @@ export function buildFamily(flavorKey) {
   const appearance = flavor.dark ? 'dark' : 'light'
   const themes = [{ name: `Catppuccin Glass ${flavor.name} (Solid)`, appearance, style: buildStyle(flavorKey, null) }]
   for (const preset of Object.values(GLASS_PRESETS)) {
-    themes.push({
-      name: `Catppuccin Glass ${flavor.name} (${preset.label})`,
-      appearance,
-      style: buildStyle(flavorKey, preset),
-    })
+    for (const mode of Object.values(GLASS_MODES)) {
+      themes.push({
+        name: `Catppuccin Glass ${flavor.name} (${preset.label} ${mode.label})`,
+        appearance,
+        style: buildStyle(flavorKey, preset, mode),
+      })
+    }
   }
   return {
     $schema: 'https://zed.dev/schema/themes/v0.2.0.json',
