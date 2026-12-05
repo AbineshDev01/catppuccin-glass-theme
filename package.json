@@ -1,0 +1,12 @@
+{
+  "name": "catppuccin-glass-theme",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Catppuccin glassmorphism themes for the Zed editor",
+  "license": "MIT",
+  "scripts": {
+    "gen": "node scripts/gen-themes.mjs",
+    "test": "node --test tests/"
+  }
+}
