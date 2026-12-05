@@ -78,8 +78,8 @@ Zed theme extensions can only ship JSON, so some features of the original plugin
 | Persisted choice, Default restores the stock look | Yes, through Zed's `settings.json` |
 | Clear, Standard and Frosted presets | Yes, as separate themes |
 | Mica and Compat modes | Yes, as a material difference (see above). The floating-card layout isn't possible. |
-| Frost slider | Approximated by the three presets plus alpha overrides |
-| Background brightness slider | Approximated by the `background` override (see Customizing) |
+| Frost slider | Approximated by the three presets plus alpha overrides ([Tune frost](#tune-frost-opacity)) |
+| Background brightness slider | Approximated by the `background` override ([Tune brightness](#tune-brightness)) |
 | Edge fades at the window top and bottom | No, themes can't draw |
 | Pastel glow (gradient washes and halos) | No, themes can't draw gradients. Hover tint is the closest. |
 | In-app settings row and update check | No, extensions can't add UI. Zed's store handles updates. |
@@ -87,11 +87,75 @@ Zed theme extensions can only ship JSON, so some features of the original plugin
 | Per-panel `backdrop-filter` | No, Zed blurs the whole window |
 | dsh-TUI themes | Not applicable, Zed has no terminal client. The terminal pane uses the ANSI colors. |
 
-## Customizing
+## Switching and tuning
 
-Add `theme_overrides` to `settings.json` to tune a theme. Keys are theme names.
+Zed extensions can't add a settings panel, so everything the original plugin does with its settings row happens through Zed's own theme picker and `settings.json`.
 
-Make the editor more or less frosted by changing the alpha channel, which is the last two hex digits:
+### Switch flavor, preset or mode
+
+Flavor, preset and mode are all part of the theme name, so switching any of them means picking a different theme.
+
+**With the theme picker (no file editing).** Run `theme selector: toggle` (<kbd>ctrl-k</kbd> <kbd>ctrl-t</kbd>). Moving up and down previews each theme live, and Enter saves your choice to `settings.json`. Type `Mica`, `Compat`, `Frosted` or `Mocha` to filter the list.
+
+**By editing `settings.json`.** Open it with `zed: open settings file`. The change applies when you save.
+
+```json
+{
+  "theme": "Catppuccin Glass Mocha (Standard Mica)"
+}
+```
+
+**Light and dark that follow your system.** Set a pair, and Zed switches with the OS:
+
+```json
+{
+  "theme": {
+    "mode": "system",
+    "light": "Catppuccin Glass Latte (Standard Mica)",
+    "dark": "Catppuccin Glass Mocha (Standard Mica)"
+  }
+}
+```
+
+<kbd>ctrl-k</kbd> <kbd>ctrl-shift-t</kbd> toggles between the light and dark entries.
+
+| DSH settings row | In Zed |
+|---|---|
+| Flavor buttons | Pick the flavor in the theme name |
+| Presets: Clear, Standard, Frosted | Pick the preset in the theme name |
+| Mode: Mica or Compat | Pick the mode in the theme name |
+| Enable glass / Default | Pick a Solid theme, or any other theme |
+| Frost slider | `theme_overrides` alpha (below) |
+| Brightness slider | `theme_overrides` `background` tint (below) |
+| Reset defaults | Delete the `theme_overrides` block |
+
+### Tune frost (opacity)
+
+Add `theme_overrides` to `settings.json`. The key is the exact theme name, and the override applies on top of that theme only. Colors are `#rrggbbaa`, and the last two digits are the opacity (alpha).
+
+Alpha cheat sheet:
+
+| Opacity | 10% | 20% | 30% | 40% | 50% | 60% | 70% | 80% | 90% | 100% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Hex | `1a` | `33` | `4d` | `66` | `7f` | `99` | `b3` | `cc` | `e5` | `ff` |
+
+The surfaces that make up the glass, with the colors to put the alpha on (use the flavor's own base, mantle and crust):
+
+| Flavor | base | mantle | crust |
+|---|---|---|---|
+| Latte | `#eff1f5` | `#e6e9ef` | `#dce0e8` |
+| Frappé | `#303446` | `#292c3c` | `#232634` |
+| Macchiato | `#24273a` | `#1e2030` | `#181926` |
+| Mocha | `#1e1e2e` | `#181825` | `#11111b` |
+
+| Zed key | Color | Role |
+|---|---|---|
+| `editor.background`, `editor.gutter.background`, `toolbar.background`, `tab.active_background`, `terminal.background`, `terminal.ansi.background` | base | The code area |
+| `panel.background`, `surface.background`, `editor.subheader.background` | mantle | Side panels |
+| `title_bar.background`, `status_bar.background`, `tab_bar.background` | crust | Window chrome |
+| `elevated_surface.background`, `panel.overlay_background` | mantle | Menus and popovers. Keep these dense (85% or more) so text stays readable. |
+
+For example, to make the editor and terminal of Mocha Standard Mica more opaque (80%) and the side panels more see-through (35%):
 
 ```json
 {
@@ -99,15 +163,31 @@ Make the editor more or less frosted by changing the alpha channel, which is the
     "Catppuccin Glass Mocha (Standard Mica)": {
       "editor.background": "#1e1e2ecc",
       "editor.gutter.background": "#1e1e2ecc",
-      "terminal.background": "#1e1e2ecc"
+      "toolbar.background": "#1e1e2ecc",
+      "tab.active_background": "#1e1e2ecc",
+      "terminal.background": "#1e1e2ecc",
+      "terminal.ansi.background": "#1e1e2ecc",
+      "panel.background": "#18182559",
+      "surface.background": "#18182559"
     }
   }
 }
 ```
 
-Alpha values for reference: `ff` is 100%, `cc` is 80%, `99` is 60%, `66` is 40%, `33` is 20% and `00` is 0%.
+Shipped Mocha values, as a starting point (Latte runs about 8 points higher):
 
-Dim or brighten the glass by changing the base tint of the window:
+| Theme | editor | panel | title bar | window ground |
+|---|---|---|---|---|
+| Clear Compat | 40% | 32% | 28% | 22% |
+| Standard Compat | 60% | 50% | 44% | 36% |
+| Frosted Compat | 80% | 70% | 62% | 52% |
+| Clear Mica | 48% | 40% | 38% | 10% |
+| Standard Mica | 68% | 58% | 54% | 24% |
+| Frosted Mica | 88% | 78% | 72% | 40% |
+
+### Tune brightness
+
+The `background` key is the tint under all panes, and it is the closest thing to the plugin's brightness slider. Make it darker or lighter and raise or lower its alpha:
 
 ```json
 {
@@ -118,6 +198,26 @@ Dim or brighten the glass by changing the base tint of the window:
   }
 }
 ```
+
+A black tint (`#000000`) darkens the glass. On a light flavor, a white tint (`#ffffff`) brightens it.
+
+### Apply one override to every theme
+
+`theme_overrides` is keyed by theme name. To tweak whichever theme is active, use the experimental key instead. It applies to the current theme, and Zed marks it experimental, so it may change:
+
+```json
+{
+  "experimental.theme_overrides": {
+    "background.appearance": "transparent"
+  }
+}
+```
+
+Set `"background.appearance": "transparent"` to keep the see-through look without the blur. That helps on GNOME and X11 where blur isn't available anyway.
+
+### Reset
+
+Delete the `theme_overrides` block, or pick the **Solid** theme.
 
 ### Windows 11 Mica backdrop (opt-in)
 
