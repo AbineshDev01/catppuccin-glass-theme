@@ -199,3 +199,39 @@ test('generator output is reproducible and committed themes are up to date', asy
     assert.deepEqual(load(flavor), JSON.parse(JSON.stringify(buildFamily(flavor))), `${flavor} is stale; run npm run gen`)
   }
 })
+
+test('README examples stay valid against the generated themes', () => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  const names = new Set(FLAVORS.flatMap((f) => load(f).themes.map((t) => t.name)))
+  const blocks = [...readme.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]))
+  assert.ok(blocks.length > 0, 'README should contain JSON examples')
+  for (const block of blocks) {
+    for (const [name, overrides] of Object.entries(block.theme_overrides ?? {})) {
+      assert.ok(names.has(name), `unknown theme in theme_overrides: ${name}`)
+      for (const key of Object.keys(overrides)) assert.ok(isKnownKey(key) || key === 'background.appearance', `unknown key ${key}`)
+    }
+    const theme = block.theme
+    for (const name of typeof theme === 'string' ? [theme] : [theme?.light, theme?.dark].filter(Boolean)) {
+      assert.ok(names.has(name), `unknown theme in theme setting: ${name}`)
+    }
+  }
+})
+
+test('README alpha cheat sheet matches the hex values', () => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  const hex = readme.match(/\| Hex \|(.*)\|/)[1].split('|').map((x) => x.trim().replace(/`/g, ''))
+  assert.equal(hex.length, 10)
+  hex.forEach((h, i) => {
+    const exact = (i + 1) * 25.5
+    assert.ok(Math.abs(parseInt(h, 16) - exact) <= 1, `${(i + 1) * 10}% should be about ${Math.round(exact)}, got ${h}`)
+  })
+})
+
+test('README flavor table matches the palette', () => {
+  const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  for (const flavor of FLAVORS) {
+    for (const role of ['base', 'mantle', 'crust']) {
+      assert.ok(readme.includes(`\`${palette[flavor].colors[role].hex}\``), `${flavor} ${role} missing from README`)
+    }
+  }
+})
