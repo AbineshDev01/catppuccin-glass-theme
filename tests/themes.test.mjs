@@ -10,7 +10,9 @@ const palette = JSON.parse(readFileSync(join(root, 'palette', 'palette.json'), '
 const manifest = readFileSync(join(root, 'extension.toml'), 'utf8')
 
 const FLAVORS = ['latte', 'frappe', 'macchiato', 'mocha']
-const PRESETS = ['Solid', 'Clear', 'Standard', 'Frosted']
+const GLASS = ['Clear', 'Standard', 'Frosted']
+const MODES = ['Mica', 'Compat']
+const VARIANTS = ['Solid', ...GLASS.flatMap((p) => MODES.map((m) => `${p} ${m}`))]
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i
 
 // Keys Zed reads that the published v0.2.0 schema predates (the official
@@ -32,6 +34,7 @@ const knownStyleKeys = new Set(Object.keys(schema.definitions.ThemeStyleContent.
 const isKnownKey = (k) => knownStyleKeys.has(k) || EXTRA_KEYS.has(k) || EXTRA_PREFIXES.some((p) => k.startsWith(p))
 
 const load = (flavor) => JSON.parse(readFileSync(join(root, 'themes', `catppuccin-glass-${flavor}.json`), 'utf8'))
+const byName = (family, variant) => family.themes.find((t) => t.name.endsWith(`(${variant})`)).style
 const alphaOf = (hex) => (hex.length === 9 ? parseInt(hex.slice(7, 9), 16) / 255 : 1)
 
 const SURFACES = [
@@ -62,10 +65,10 @@ for (const flavor of FLAVORS) {
   test(`${flavor}: family shape matches the Zed schema`, () => {
     for (const key of schema.required) assert.ok(key in family, `family missing ${key}`)
     assert.equal(family.$schema, 'https://zed.dev/schema/themes/v0.2.0.json')
-    assert.equal(family.themes.length, PRESETS.length)
+    assert.equal(family.themes.length, VARIANTS.length)
     assert.deepEqual(
       family.themes.map((t) => t.name),
-      PRESETS.map((p) => `Catppuccin Glass ${palette[flavor].name} (${p})`),
+      VARIANTS.map((p) => `Catppuccin Glass ${palette[flavor].name} (${p})`),
     )
   })
 
@@ -122,13 +125,32 @@ for (const flavor of FLAVORS) {
     }
   })
 
-  test(`${flavor}: opacity grows Clear < Standard < Frosted`, () => {
-    const [, clear, standard, frosted] = family.themes.map((t) => t.style)
-    for (const key of SURFACES) {
-      assert.ok(alphaOf(clear[key]) < alphaOf(standard[key]), `${key} clear < standard`)
-      assert.ok(alphaOf(standard[key]) < alphaOf(frosted[key]), `${key} standard < frosted`)
-    }
-  })
+  for (const mode of MODES) {
+    test(`${flavor}: ${mode} opacity grows Clear < Standard < Frosted`, () => {
+      const [clear, standard, frosted] = GLASS.map((p) => byName(family, `${p} ${mode}`))
+      for (const key of SURFACES) {
+        assert.ok(alphaOf(clear[key]) < alphaOf(standard[key]), `${key} clear < standard`)
+        assert.ok(alphaOf(standard[key]) < alphaOf(frosted[key]), `${key} standard < frosted`)
+      }
+    })
+  }
+
+  for (const preset of GLASS) {
+    test(`${flavor}: ${preset} Mica differs from Compat by material`, () => {
+      const mica = byName(family, `${preset} Mica`)
+      const compat = byName(family, `${preset} Compat`)
+      // raised cards: more opaque panes, more see-through ground
+      assert.ok(alphaOf(mica['editor.background']) > alphaOf(compat['editor.background']), 'mica editor is a denser card')
+      assert.ok(alphaOf(mica['panel.background']) > alphaOf(compat['panel.background']), 'mica panel is a denser card')
+      assert.ok(alphaOf(mica.background) < alphaOf(compat.background), 'mica ground is more see-through')
+      // rim borders are text-coloured in Mica, palette-coloured in Compat
+      assert.equal(mica.border.slice(0, 7), palette[flavor].colors.text.hex)
+      assert.equal(compat.border.slice(0, 7), palette[flavor].colors.surface0.hex)
+      assert.equal(mica['pane_group.border'], mica.border)
+      // raised hover
+      assert.ok(alphaOf(mica['ghost_element.hover']) > alphaOf(compat['ghost_element.hover']), 'mica hover is stronger')
+    })
+  }
 
   test(`${flavor}: text, icons and syntax stay opaque on glass`, () => {
     for (const theme of family.themes) {
